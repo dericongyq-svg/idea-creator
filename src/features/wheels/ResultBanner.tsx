@@ -8,7 +8,7 @@ export interface ResultBannerProps {
   isSpinning: boolean;
   onSaveToVault: (combo: SpinCombo) => void;
   onSendToCompare: (combo: SpinCombo) => void;
-  onCopy: (combo: SpinCombo, sentence: string) => void;
+  onCopy: (combo: SpinCombo, sentence: string) => Promise<boolean>;
 }
 
 export function formatComboSentence(combo: SpinCombo): string {
@@ -28,9 +28,13 @@ export function ResultBanner({
 }: ResultBannerProps) {
   const [copied, setCopied] = useState(false);
   const resetTimerRef = useRef<number | null>(null);
+  const isMountedRef = useRef(true);
+  const copyRequestIdRef = useRef(0);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (resetTimerRef.current !== null) {
         window.clearTimeout(resetTimerRef.current);
       }
@@ -64,8 +68,14 @@ export function ResultBanner({
 
   const sentence = formatComboSentence(combo);
 
-  const handleCopyClick = () => {
-    onCopy(combo, sentence);
+  const handleCopyClick = async () => {
+    const requestId = ++copyRequestIdRef.current;
+    const ok = await onCopy(combo, sentence);
+    if (!isMountedRef.current || requestId !== copyRequestIdRef.current) return;
+    if (!ok) {
+      setCopied(false);
+      return;
+    }
     setCopied(true);
     if (resetTimerRef.current !== null) {
       window.clearTimeout(resetTimerRef.current);
@@ -110,7 +120,7 @@ export function ResultBanner({
           <Button
             variant="ghost"
             size="sm"
-            onClick={handleCopyClick}
+            onClick={() => void handleCopyClick()}
             disabled={isSpinning}
           >
             {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}

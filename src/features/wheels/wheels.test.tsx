@@ -295,4 +295,86 @@ describe('SpinStage', () => {
     fireEvent.click(screen.getByRole('button', { name: /send to compare/i }));
     expect(getState().compareCards).toHaveLength(1);
   });
+
+  it('does not show "Copied" when clipboard write fails or is unavailable', async () => {
+    const originalClipboard = navigator.clipboard;
+
+    try {
+      // Case 1: writeText rejects
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) },
+      });
+
+      const { getState } = renderStage({
+        initialState: makeSmallTestState(),
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /spin all/i }));
+      advanceAnimation(1000);
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /^copy$/i }));
+      });
+
+      expect(screen.queryByRole('button', { name: /^copied$/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^copy$/i })).toBeInTheDocument();
+      expect(getState().notice?.tone).toBe('info');
+
+      // Case 2: clipboard API unavailable
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: undefined,
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /^copy$/i }));
+      });
+
+      expect(screen.queryByRole('button', { name: /^copied$/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^copy$/i })).toBeInTheDocument();
+
+      // Case 3: writeText succeeds
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /^copy$/i }));
+      });
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: /^copied$/i })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: originalClipboard,
+      });
+    }
+  });
+
+  it('preserves live rotor transform across mid-spin re-renders when toggling Sound', () => {
+    const { container } = renderStage({
+      initialState: makeSmallTestState({
+        preferences: { soundEnabled: false, quickSpin: false, activeTab: 'spin' },
+      }),
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /spin all/i }));
+    advanceAnimation(400);
+
+    const rotor = container.querySelector('.spin-wheel__rotor') as SVGGElement;
+    expect(rotor).not.toBeNull();
+    const midSpinTransform = rotor.style.transform;
+    expect(midSpinTransform).not.toBe('');
+    expect(midSpinTransform).not.toBe('rotate(0.000deg)');
+
+    // Toggle Sound mid-spin to force SpinWheel to re-render
+    fireEvent.click(screen.getByRole('button', { name: /enable tick sound/i }));
+    expect(rotor.style.transform).toBe(midSpinTransform);
+
+    advanceAnimation(4000);
+  });
 });

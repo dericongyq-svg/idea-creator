@@ -318,20 +318,20 @@ export function SpinStage({ catalystSlot }: SpinStageProps) {
   );
 
   const handleCopyCombo = useCallback(
-    (_combo: SpinCombo, sentence: string) => {
-      if (!sentence) return;
+    async (_combo: SpinCombo, sentence: string): Promise<boolean> => {
+      if (!sentence) return false;
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(sentence).then(
-          () => {
-            dispatch({ type: 'SHOW_NOTICE', tone: 'success', message: 'Copied creative brief to clipboard.' });
-          },
-          () => {
-            dispatch({ type: 'SHOW_NOTICE', tone: 'info', message: 'Clipboard unavailable — copy the brief text directly.' });
-          }
-        );
-        return;
+        try {
+          await navigator.clipboard.writeText(sentence);
+          dispatch({ type: 'SHOW_NOTICE', tone: 'success', message: 'Copied creative brief to clipboard.' });
+          return true;
+        } catch {
+          dispatch({ type: 'SHOW_NOTICE', tone: 'info', message: 'Clipboard unavailable — copy the brief text directly.' });
+          return false;
+        }
       }
       dispatch({ type: 'SHOW_NOTICE', tone: 'info', message: 'Clipboard unavailable — copy the brief text directly.' });
+      return false;
     },
     [dispatch]
   );

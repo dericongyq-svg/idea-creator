@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Lock, RotateCw, Unlock } from 'lucide-react';
 import { Badge, Button, Card } from '../../components';
 import { DIMENSION_META, playTickSound } from '../../core';
@@ -126,7 +126,6 @@ export function SpinWheel({
   onSpinComplete,
 }: SpinWheelProps) {
   const meta = DIMENSION_META[dimension];
-  const [rotationDeg, setRotationDeg] = useState(0);
   const [isSpinning, setIsSpinning] = useState(false);
 
   const rotorRef = useRef<SVGGElement | null>(null);
@@ -203,12 +202,12 @@ export function SpinWheel({
       rotationRef.current = deg;
       if (rotorRef.current) {
         rotorRef.current.style.transform = `rotate(${deg.toFixed(3)}deg)`;
+        rotorRef.current.setAttribute('data-rotation', deg.toFixed(2));
       }
     };
 
     if (totalDuration === 0) {
       applyDeg(targetDeg);
-      setRotationDeg(targetDeg);
       finishOnce();
       return;
     }
@@ -244,7 +243,6 @@ export function SpinWheel({
       } else {
         rafIdRef.current = null;
         applyDeg(targetDeg);
-        setRotationDeg(targetDeg);
         finishOnce();
       }
     };
@@ -281,6 +279,14 @@ export function SpinWheel({
   }, [dimension, slices]);
 
   const hasSlices = slices.length > 0 && activePoolCount > 0;
+
+  // Keep live rotor transform driven imperatively so unrelated re-renders never reset it mid-spin
+  useLayoutEffect(() => {
+    if (!rotorRef.current) return;
+    const deg = rotationRef.current;
+    rotorRef.current.style.transform = `rotate(${deg.toFixed(3)}deg)`;
+    rotorRef.current.setAttribute('data-rotation', deg.toFixed(2));
+  }, [hasSlices]);
   const displayResult = selectedText && selectedText.trim().length > 0
     ? selectedText
     : hasSlices
@@ -378,9 +384,7 @@ export function SpinWheel({
               <g
                 ref={rotorRef}
                 className="spin-wheel__rotor"
-                data-rotation={rotationDeg.toFixed(2)}
                 style={{
-                  transform: `rotate(${rotationDeg.toFixed(3)}deg)`,
                   transformOrigin: `${CENTER}px ${CENTER}px`,
                 }}
               >
