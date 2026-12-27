@@ -362,4 +362,39 @@ describe('SprintMode', () => {
     expect(afterCompare.notice?.message).toMatch(/1 skipped/i);
     expect(screen.getByRole('alert')).toHaveTextContent(/added 2 to compare/i);
   });
+
+  it('hides pre-existing unrelated global notices in SprintReview and lets user dismiss promotion notices', () => {
+    const sparks = [makeSampleSpark(1), makeSampleSpark(2)];
+    const finishedState = makeTestState({
+      notice: {
+        id: 'notice-stale',
+        tone: 'success',
+        message: 'Pure Chaos activated — all packs enabled.',
+      },
+      sprint: {
+        status: 'finished',
+        durationSec: 180,
+        remainingSec: 0,
+        sparks,
+        currentCombo: null,
+      },
+    });
+
+    const { getState } = renderSprint(finishedState);
+
+    // Pre-existing unrelated global notice must NOT render inside SprintReview
+    expect(screen.queryByText(/pure chaos activated/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    // Promoting sparks produces a fresh notice that DOES render with a Dismiss control
+    fireEvent.click(screen.getByRole('checkbox', { name: /spark note 1/i }));
+    fireEvent.click(screen.getByRole('button', { name: /save selected to vault/i }));
+
+    const statusBanner = screen.getByRole('status');
+    expect(statusBanner).toHaveTextContent(/promoted 1 to vault/i);
+
+    fireEvent.click(within(statusBanner).getByRole('button', { name: /dismiss/i }));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(getState().notice).toBeNull();
+  });
 });

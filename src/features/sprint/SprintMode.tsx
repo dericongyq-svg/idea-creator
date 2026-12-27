@@ -365,6 +365,7 @@ export function SprintMode() {
           maxCompareCards={COMPARE_MAX_CARDS}
           notice={state.notice}
           onPromote={handlePromote}
+          onDismissNotice={() => dispatch({ type: 'DISMISS_NOTICE' })}
           onOpenTab={handleOpenTab}
           onStartNewSprint={handleStartNewSprint}
         />

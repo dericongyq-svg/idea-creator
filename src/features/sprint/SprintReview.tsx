@@ -7,6 +7,7 @@ import {
   Layers,
   RotateCcw,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { Badge, Button, Card, EmptyState } from '../../components';
 import { DIMENSION_KEYS } from '../../core';
@@ -20,6 +21,7 @@ export interface SprintReviewProps {
   maxCompareCards: number;
   notice: Notice | null;
   onPromote: (sparkIds: string[], target: 'vault' | 'compare' | 'both') => void;
+  onDismissNotice: () => void;
   onOpenTab: (tab: WorkspaceTab) => void;
   onStartNewSprint: () => void;
 }
@@ -35,10 +37,22 @@ export function SprintReview({
   maxCompareCards,
   notice,
   onPromote,
+  onDismissNotice,
   onOpenTab,
   onStartNewSprint,
 }: SprintReviewProps) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [promotionState, setPromotionState] = useState<{
+    attempted: boolean;
+    baselineNoticeId: string | null;
+  }>({ attempted: false, baselineNoticeId: null });
+
+  const visibleNotice =
+    promotionState.attempted &&
+    notice !== null &&
+    notice.id !== promotionState.baselineNoticeId
+      ? notice
+      : null;
 
   const validSparkIds = useMemo(() => new Set(sparks.map((spark) => spark.id)), [sparks]);
   const selectedSparkIds = useMemo(
@@ -78,8 +92,17 @@ export function SprintReview({
 
   function handlePromote(target: 'vault' | 'compare' | 'both') {
     if (selectedSparkIds.length === 0) return;
+    setPromotionState({
+      attempted: true,
+      baselineNoticeId: notice?.id ?? null,
+    });
     onPromote(selectedSparkIds, target);
     setSelectedIds(new Set());
+  }
+
+  function handleDismissNotice() {
+    setPromotionState({ attempted: false, baselineNoticeId: null });
+    onDismissNotice();
   }
 
   return (
@@ -123,17 +146,28 @@ export function SprintReview({
         </div>
       </Card>
 
-      {notice ? (
+      {visibleNotice ? (
         <div
-          className={`sprint-notice sprint-notice--${notice.tone}`}
-          role={notice.tone === 'warning' ? 'alert' : 'status'}
+          className={`sprint-notice sprint-notice--${visibleNotice.tone}`}
+          role={visibleNotice.tone === 'warning' ? 'alert' : 'status'}
         >
-          {notice.tone === 'warning' ? (
-            <AlertTriangle size={18} aria-hidden="true" />
-          ) : (
-            <CheckCircle2 size={18} aria-hidden="true" />
-          )}
-          <span>{notice.message}</span>
+          <div className="sprint-notice__body">
+            {visibleNotice.tone === 'warning' ? (
+              <AlertTriangle size={18} aria-hidden="true" />
+            ) : (
+              <CheckCircle2 size={18} aria-hidden="true" />
+            )}
+            <span>{visibleNotice.message}</span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="sprint-notice__dismiss"
+            aria-label="Dismiss notice"
+            onClick={handleDismissNotice}
+          >
+            <X size={15} aria-hidden="true" />
+          </Button>
         </div>
       ) : null}
 

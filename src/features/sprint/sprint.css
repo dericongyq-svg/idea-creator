@@ -71,7 +71,8 @@
 .sprint-notice {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   font-size: 0.9rem;
@@ -79,6 +80,21 @@
   border: 1px solid var(--border);
   background-color: var(--surface-muted);
   color: var(--text);
+}
+
+.sprint-notice__body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sprint-notice__dismiss {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex-shrink: 0;
+  color: inherit;
 }
 
 .sprint-notice--success {
