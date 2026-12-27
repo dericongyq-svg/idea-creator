@@ -280,6 +280,7 @@ export function createInitialAppState(persisted?: PersistedState): AppState {
 export function appReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
     case 'SET_TAB':
+      if (state.preferences.activeTab === action.tab) return state;
       return {
         ...state,
         preferences: { ...state.preferences, activeTab: action.tab },
@@ -798,37 +799,62 @@ export function appReducer(state: AppState, action: AppAction): AppState {
     }
 
     case 'LINK_COMPARE_OR_VAULT_IDEAS': {
+      // Validate both targets exist and refer to distinct ideas before promoting either side
+      if (action.a.kind === action.b.kind && action.a.id === action.b.id) {
+        return state;
+      }
+
+      const inspectRef = (
+        ref: { kind: 'compare' | 'vault'; id: string }
+      ):
+        | { ok: false }
+        | { ok: true; kind: 'vault'; vaultId: string }
+        | { ok: true; kind: 'compare'; cardIndex: number; existingVaultId: string | null } => {
+        if (ref.kind === 'vault') {
+          return state.savedIdeas.some((i) => i.id === ref.id)
+            ? { ok: true, kind: 'vault', vaultId: ref.id }
+            : { ok: false };
+        }
+        const cardIndex = state.compareCards.findIndex((c) => c.id === ref.id);
+        if (cardIndex === -1) return { ok: false };
+        const card = state.compareCards[cardIndex];
+        const existingVaultId =
+          card.sourceIdeaId && state.savedIdeas.some((i) => i.id === card.sourceIdeaId)
+            ? card.sourceIdeaId
+            : null;
+        return { ok: true, kind: 'compare', cardIndex, existingVaultId };
+      };
+
+      const infoA = inspectRef(action.a);
+      const infoB = inspectRef(action.b);
+      if (!infoA.ok || !infoB.ok) {
+        return state;
+      }
+
+      const knownIdA = infoA.kind === 'vault' ? infoA.vaultId : infoA.existingVaultId;
+      const knownIdB = infoB.kind === 'vault' ? infoB.vaultId : infoB.existingVaultId;
+      if (knownIdA !== null && knownIdA === knownIdB) {
+        return state;
+      }
+
       const timestamp = nowIso();
       let nextIdeas = [...state.savedIdeas];
       let nextCompare = [...state.compareCards];
 
-      const resolveRef = (ref: { kind: 'compare' | 'vault'; id: string }): string | null => {
-        if (ref.kind === 'vault') {
-          return nextIdeas.some((i) => i.id === ref.id) ? ref.id : null;
-        }
-        const cardIndex = nextCompare.findIndex((c) => c.id === ref.id);
-        if (cardIndex === -1) return null;
-        const card = nextCompare[cardIndex];
-        if (card.sourceIdeaId && nextIdeas.some((i) => i.id === card.sourceIdeaId)) {
-          return card.sourceIdeaId;
-        }
+      const ensureVaultId = (info: typeof infoA): string => {
+        if (info.kind === 'vault') return info.vaultId;
+        if (info.existingVaultId) return info.existingVaultId;
+        const card = nextCompare[info.cardIndex];
         const promoted = promoteCompareCard(card, timestamp);
         nextIdeas = [promoted, ...nextIdeas];
         nextCompare = nextCompare.map((c, idx) =>
-          idx === cardIndex ? { ...c, sourceIdeaId: promoted.id } : c
+          idx === info.cardIndex ? { ...c, sourceIdeaId: promoted.id } : c
         );
         return promoted.id;
       };
 
-      const idA = resolveRef(action.a);
-      const idB = resolveRef(action.b);
-      if (!idA || !idB || idA === idB) {
-        return {
-          ...state,
-          savedIdeas: nextIdeas,
-          compareCards: nextCompare,
-        };
-      }
+      const idA = ensureVaultId(infoA);
+      const idB = ensureVaultId(infoB);
 
       nextIdeas = nextIdeas.map((idea) => {
         if (idea.id === idA) {
@@ -1126,7 +1152,16 @@ export function AppProvider({ children, initialState }: AppProviderProps) {
     if (typeof window === 'undefined') return;
     const currentHashTab = parseTabFromHash(window.location.hash);
     if (currentHashTab !== state.preferences.activeTab) {
-      window.location.hash = `#${state.preferences.activeTab}`;
+      const nextHash = `#${state.preferences.activeTab}`;
+      if (!window.location.hash || currentHashTab === null) {
+        window.history.replaceState(
+          null,
+          '',
+          `${window.location.pathname}${window.location.search}${nextHash}`
+        );
+      } else {
+        window.location.hash = nextHash;
+      }
     }
   }, [state.preferences.activeTab]);
 

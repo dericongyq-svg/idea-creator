@@ -520,6 +520,65 @@ describe('Store reducer invariants', () => {
     expect(state.compareCards.find((c) => c.id === 'cmp-y')?.sourceIdeaId).toBeUndefined();
   });
 
+  it('LINK_COMPARE_OR_VAULT_IDEAS does not promote or mutate state for invalid targets or self-links', () => {
+    const existingVault = makeIdea({ id: 'vault-a', title: 'Vault A' });
+    const state = {
+      ...createInitialAppState(),
+      savedIdeas: [existingVault],
+      compareCards: [
+        {
+          id: 'cmp-unsaved',
+          combo: makeCombo({ who: 'Unsaved' }),
+          title: 'Unsaved Card',
+          notes: '',
+          rating: 3,
+          addedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'cmp-backed',
+          sourceIdeaId: 'vault-a',
+          combo: makeCombo({ who: 'Backed' }),
+          title: 'Backed Card',
+          notes: '',
+          rating: 4,
+          addedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    };
+
+    const missingTarget = appReducer(state, {
+      type: 'LINK_COMPARE_OR_VAULT_IDEAS',
+      a: { kind: 'compare', id: 'cmp-unsaved' },
+      b: { kind: 'vault', id: 'does-not-exist' },
+    });
+    expect(missingTarget).toBe(state);
+    expect(missingTarget.savedIdeas).toHaveLength(1);
+    expect(missingTarget.compareCards[0].sourceIdeaId).toBeUndefined();
+
+    const selfCompare = appReducer(state, {
+      type: 'LINK_COMPARE_OR_VAULT_IDEAS',
+      a: { kind: 'compare', id: 'cmp-unsaved' },
+      b: { kind: 'compare', id: 'cmp-unsaved' },
+    });
+    expect(selfCompare).toBe(state);
+    expect(selfCompare.savedIdeas).toHaveLength(1);
+    expect(selfCompare.compareCards[0].sourceIdeaId).toBeUndefined();
+
+    const sameVaultViaCompare = appReducer(state, {
+      type: 'LINK_COMPARE_OR_VAULT_IDEAS',
+      a: { kind: 'compare', id: 'cmp-backed' },
+      b: { kind: 'vault', id: 'vault-a' },
+    });
+    expect(sameVaultViaCompare).toBe(state);
+  });
+
+  it('SET_TAB is a no-op returning the identical state reference when tab is already active', () => {
+    const state = createInitialAppState();
+    const next = appReducer(state, { type: 'SET_TAB', tab: state.preferences.activeTab });
+    expect(next).toBe(state);
+    expect(next.preferences).toBe(state.preferences);
+  });
+
   it('ENABLE_ALL_PACKS atomically enables every pack', () => {
     let state = createInitialAppState();
     state = appReducer(state, { type: 'TOGGLE_PACK', packId: 'everyday' });
@@ -655,5 +714,19 @@ describe('AppProvider hash sync & persistence', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(screen.getByTestId('active-tab').textContent).toBe('sprint');
+  });
+
+  it('normalizes an empty initial hash with replaceState without writing to localStorage', () => {
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+    const replaceStateSpy = vi.spyOn(window.history, 'replaceState');
+
+    render(createElement(AppProvider, null, createElement(Harness)));
+
+    expect(window.location.hash).toBe('#spin');
+    expect(replaceStateSpy).toHaveBeenCalled();
+    expect(setItemSpy).not.toHaveBeenCalled();
+
+    setItemSpy.mockRestore();
+    replaceStateSpy.mockRestore();
   });
 });
