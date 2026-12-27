@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import {
   AlertTriangle,
@@ -37,6 +37,8 @@ export function PoolsStudio() {
 
   const [resetOpen, setResetOpen] = useState(false);
   const [removeCustomOnReset, setRemoveCustomOnReset] = useState(false);
+
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const effectivePackId = useMemo(() => {
     if (state.packs.some((pack) => pack.id === selectedPackId)) {
@@ -176,6 +178,7 @@ export function PoolsStudio() {
       event.preventDefault();
       setActiveDimension(DIMENSION_KEYS[nextIndex]);
       setSingleSliceError(null);
+      tabRefs.current[nextIndex]?.focus();
     }
   };
 
@@ -286,6 +289,9 @@ export function PoolsStudio() {
                 return (
                   <button
                     key={dim}
+                    ref={(el) => {
+                      tabRefs.current[index] = el;
+                    }}
                     id={`pools-tab-${dim}`}
                     type="button"
                     role="tab"

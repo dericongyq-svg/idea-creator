@@ -232,8 +232,41 @@ describe('PoolsStudio', () => {
     localStorage.clear();
   });
 
+  it('moves focus and roving tabIndex across dimension tabs on ArrowRight, ArrowLeft, End, and Home', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPools();
+
+    const whoTab = screen.getByRole('tab', { name: /^Who/i });
+    const doingTab = screen.getByRole('tab', { name: /^Doing What/i });
+    const whereTab = screen.getByRole('tab', { name: /^Where/i });
+    const forWhatTab = screen.getByRole('tab', { name: /^For What/i });
+
+    whoTab.focus();
+    expect(whoTab).toHaveFocus();
+    expect(whoTab).toHaveAttribute('tabindex', '0');
+    expect(doingTab).toHaveAttribute('tabindex', '-1');
+
+    await user.keyboard('{ArrowRight}');
+    expect(doingTab).toHaveFocus();
+    expect(doingTab).toHaveAttribute('aria-selected', 'true');
+    expect(doingTab).toHaveAttribute('tabindex', '0');
+    expect(whoTab).toHaveAttribute('tabindex', '-1');
+
+    await user.keyboard('{End}');
+    expect(forWhatTab).toHaveFocus();
+    expect(forWhatTab).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{ArrowLeft}');
+    expect(whereTab).toHaveFocus();
+    expect(whereTab).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{Home}');
+    expect(whoTab).toHaveFocus();
+    expect(whoTab).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('switches dimension tabs, displays live active counts, and warns when a dimension has 0 active slices', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderPools();
 
     const firstWho = SEED_SLICES.find((s) => s.dimension === 'who')!;
@@ -271,7 +304,7 @@ describe('PoolsStudio', () => {
   });
 
   it('adds a single slice, rejects duplicates inline, and bulk-pastes deduplicated slices', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderPools();
 
     const initialSliceCount = SEED_SLICES.length;
@@ -309,7 +342,7 @@ describe('PoolsStudio', () => {
   });
 
   it('inline-edits, toggles, and deletes a custom slice', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const customSliceA: WheelSlice = {
       id: 'custom-slice-a',
       dimension: 'who',
@@ -356,7 +389,7 @@ describe('PoolsStudio', () => {
   });
 
   it('creates, toggles, renames, and deletes custom packs', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderPools();
 
     const initialPackCount = SEED_PACKS.length;
@@ -401,7 +434,7 @@ describe('PoolsStudio', () => {
   });
 
   it('validates pack JSON import inline without mutating pools and imports valid packs', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderPools();
 
     const initialPackCount = SEED_PACKS.length;
@@ -432,7 +465,7 @@ describe('PoolsStudio', () => {
   });
 
   it('confirms Reset Built-In Defaults in a Modal and preserves custom packs/slices by default', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const targetBuiltIn = SEED_SLICES.find((s) => s.dimension === 'who')!;
     const modifiedSlices = SEED_SLICES.filter((s) => s.id !== targetBuiltIn.id);
     renderPools({
