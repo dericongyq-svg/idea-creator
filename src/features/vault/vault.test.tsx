@@ -482,6 +482,7 @@ describe('VaultView', () => {
     });
 
     // Export Markdown uses exportIdeasToMarkdown output
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
     await user.click(screen.getByRole('button', { name: /export markdown/i }));
     expect(createObjectURLMock).toHaveBeenCalledTimes(1);
     expect(capturedBlob).not.toBeNull();
@@ -492,7 +493,12 @@ describe('VaultView', () => {
       reader.readAsText(capturedBlob!);
     });
     expect(exportedText).toBe(exportIdeasToMarkdown([existing]));
+    expect(revokeObjectURLMock).not.toHaveBeenCalled();
+    const revokeCall = setTimeoutSpy.mock.calls.find(([, delay]) => delay === 1000);
+    expect(revokeCall).toBeDefined();
+    (revokeCall![0] as () => void)();
     expect(revokeObjectURLMock).toHaveBeenCalledWith('blob:mock-url');
+    setTimeoutSpy.mockRestore();
 
     // Merge mode
     await user.click(screen.getByRole('button', { name: /import json/i }));

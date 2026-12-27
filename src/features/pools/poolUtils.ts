@@ -223,5 +223,7 @@ export function triggerJsonDownload(filename: string, content: string): void {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  if (typeof URL.revokeObjectURL === 'function') {
+    globalThis.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 }

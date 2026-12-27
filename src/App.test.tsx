@@ -236,11 +236,11 @@ describe('App Shell Integration', () => {
     expect(screen.queryByText('Backup restored cleanly.')).not.toBeInTheDocument();
 
     const header = screen.getByRole('banner');
-    const soundBtn = within(header).getByRole('button', { name: /mute sound/i });
+    const soundBtn = within(header).getByRole('button', { name: /sound effects/i });
     expect(soundBtn).toHaveAttribute('aria-pressed', 'true');
 
     await user.click(soundBtn);
-    expect(within(header).getByRole('button', { name: /unmute sound/i })).toHaveAttribute(
+    expect(within(header).getByRole('button', { name: /sound effects/i })).toHaveAttribute(
       'aria-pressed',
       'false'
     );

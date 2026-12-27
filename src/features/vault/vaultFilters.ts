@@ -185,7 +185,7 @@ export function downloadTextFile(filename: string, content: string, mimeType: st
     link.click();
     link.remove();
     if (typeof URL.revokeObjectURL === 'function') {
-      URL.revokeObjectURL(objectUrl);
+      globalThis.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     }
     return true;
   } catch {

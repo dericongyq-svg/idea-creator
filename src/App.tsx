@@ -162,7 +162,7 @@ function AppShell() {
               variant="ghost"
               size="sm"
               className={`app-sound-btn${soundEnabled ? '' : ' app-sound-btn--muted'}`}
-              aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+              aria-label="Sound effects"
               aria-pressed={soundEnabled}
               title={soundEnabled ? 'Sound on (click to mute)' : 'Sound muted (click to unmute)'}
               onClick={() =>
